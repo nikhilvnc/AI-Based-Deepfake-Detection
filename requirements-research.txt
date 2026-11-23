@@ -1,0 +1,3 @@
+# Install after the project's existing CPU PyTorch 2.6.0 environment.
+# python -m pip install -r requirements-research.txt --index-url https://download.pytorch.org/whl/cpu
+torchvision==0.21.0+cpu

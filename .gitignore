@@ -1,0 +1,39 @@
+.venv/
+node_modules/
+frontend/dist/
+data/
+models/
+__pycache__/
+.pytest_cache/
+*.pyc
+*.log
+.env
+.npm-cache/
+.pip-cache/
+tmp/
+
+# Local experiment artifacts, reports, archives and user-derived media
+output/
+*.sqlite
+*.sqlite3
+*.db
+*.db-wal
+*.db-shm
+
+# Credentials and machine-specific configuration
+.env.*
+!.env.example
+*.pem
+*.key
+.aws/
+.codex/
+.agents/
+
+# Model/checkpoint and dataset archives (download or reproduce locally)
+*.pt
+*.pth
+*.safetensors
+*.onnx
+*.zip
+*.tar
+*.gz
