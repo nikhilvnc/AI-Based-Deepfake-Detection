@@ -1,0 +1,22 @@
+import React, {useState} from 'react';
+
+export function timestamp(value) { return `${Math.floor(value/60)}:${(value%60).toFixed(2).padStart(5,'0')}`; }
+
+export default function VideoTimeline({job,onSeek,playbackAvailable=true}) {
+  const result = job.result;
+  const [selected,setSelected] = useState(result.frames.findIndex(f => f.index === result.representative_frame?.index));
+  const frame = result.frames[Math.max(0,selected)];
+  const ranked = result.frames.filter(f => f.score !== null).slice().sort((a,b) => b.score-a.score).slice(0,3);
+  function select(f) {setSelected(result.frames.indexOf(f)); onSeek(f.timestamp);}
+  return <section className="panel video-panel" id="timeline">
+    <div className="panel-head"><div><span className="section-number">03</span><h2>Video timeline</h2></div><span className="result-badge">SAMPLED EVIDENCE</span></div>
+    <div className="video-body"><div className="video-stats"><div><small>DURATION (EST.)</small><strong>{result.duration_seconds.toFixed(2)}s</strong></div><div><small>FRAMES ANALYZED</small><strong>{result.sampled_frames} / {result.total_frames}</strong></div><div><small>SAMPLES WITH FACES</small><strong>{result.face_frames ?? result.scored_frames} / {result.sampled_frames}</strong></div><div><small>PEAK SAMPLE SCORE</small><strong>{result.peak_score === null ? '—' : (result.peak_score*100).toFixed(1)}<em> / 100</em></strong></div></div>
+    <p className="sampling-note">{(result.coverage*100).toFixed(1)}% of video frames analyzed. These are sparse snapshots, not continuous detection. Brief manipulation may occur between them. Audio is not analyzed.</p>
+    <div className="timeline-bars" role="group" aria-label="Sampled frame scores">{result.frames.map(f => <button key={f.index} aria-pressed={f === frame} onClick={() => select(f)} aria-label={`Sample at ${timestamp(f.timestamp)}, ${f.score === null ? 'unscored' : `score ${(f.score*100).toFixed(1)} out of 100`}`}><span className={`bar-track ${f.score === null ? 'unscored' : ''}`}><span style={{height:`${f.score === null ? 0 : Math.max(2,f.score*100)}%`}}/></span><span className="bar-time">{f.timestamp.toFixed(1)}s</span></button>)}</div>
+    <div className="timeline-key"><span><i/>Fake-class score · 0–100</span><span><i className="unscored-key"/>Unscored sample</span><span>{playbackAvailable ? 'Click a sample to inspect and seek playback.' : 'Click a sample to inspect. Original video is not retained for playback.'}</span></div>
+    {ranked.length > 0 && <div className="ranked-samples"><strong>Highest-scoring samples</strong>{ranked.map(f => <button key={f.index} onClick={() => select(f)}>{timestamp(f.timestamp)} <span>{(f.score*100).toFixed(1)} / 100</span></button>)}<small>Review priorities, not confirmed manipulation.</small></div>}
+    {frame && <div className="frame-details"><div className="sample-preview"><img src={`/api/analyses/${job.id}/frames/${frame.index}`} alt={`Sampled video frame at ${timestamp(frame.timestamp)}`}/><svg viewBox={`0 0 ${frame.width} ${frame.height}`} aria-hidden="true">{frame.faces.map((f,i) => <rect key={i} x={f.box[0]} y={f.box[1]} width={f.box[2]} height={f.box[3]} fill="none" stroke="#91e9ae" strokeWidth={Math.max(2,frame.width/250)}/>)}</svg></div><div className="sample-findings"><div className="eyebrow">SELECTED SAMPLE</div><h3>{timestamp(frame.timestamp)}</h3><p>Frame {frame.index+1} · {frame.timestamp_source === 'decoder' ? 'Decoder timestamp' : 'Estimated timestamp from nominal FPS'}</p><p>{frame.score === null ? 'This sample has no available score.' : `${frame.detected_faces} face detection${frame.detected_faces === 1 ? '' : 's'}; ${frame.faces.length} analyzed.`}</p>{frame.faces.map((f,i) => <div key={i} className="sample-face"><strong>Face {i+1}{f.track_id ? ' · Track ' + f.track_id : ''} <span>{(f.score*100).toFixed(1)} / 100</span></strong><small>{f.quality.summary} · {f.quality.face_width} × {f.quality.face_height} px</small>{f.quality.warnings.map(w => <p key={w}>{w}</p>)}</div>)}<p className="sample-note">{result.tracking_note || 'Face numbers are local to this frame. Identity tracking across frames is not performed.'}</p></div></div>}
+    <p className="video-limit">Summary: {result.aggregation} The peak score is reported separately. Scores are uncalibrated. {result.representative_frame && `Attribution below is for the peak sample at ${timestamp(result.representative_frame.timestamp)}.`}</p>
+    </div>
+  </section>;
+}
