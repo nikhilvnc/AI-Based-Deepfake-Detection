@@ -1,0 +1,129 @@
+{
+  "schema": 1,
+  "id": "facial-degradation-v1",
+  "date": "2026-11-03",
+  "status": "development_specification",
+  "target_journal": null,
+  "scope": "prepared_still_image_facial_manipulation",
+  "research_questions": [
+    "RQ1",
+    "RQ2"
+  ],
+  "augmentation_extension": false,
+  "main_models": [
+    {
+      "id": "resnet18_linear",
+      "initialization": "torchvision.ResNet18_Weights.IMAGENET1K_V1",
+      "encoder": "frozen",
+      "features": "global_average_pool",
+      "loss": "binary_cross_entropy_with_logits",
+      "weight_sha256": "f37072fd47e89c5e827621c5baffa7500819f7896bbacec160b1a16c560e07ec",
+      "weight_url": "https://download.pytorch.org/models/resnet18-f37072fd.pth"
+    },
+    {
+      "id": "vit_b16_linear",
+      "initialization": "torchvision.ViT_B_16_Weights.IMAGENET1K_V1",
+      "encoder": "frozen",
+      "features": "final_class_token",
+      "loss": "binary_cross_entropy_with_logits",
+      "weight_sha256": "c867db91d3e12c6cbadabb610d73c24a546bf82d8c03a9fea34f43a712ddb0e9",
+      "weight_url": "https://download.pytorch.org/models/vit_b_16-c867db91.pth"
+    }
+  ],
+  "training": {
+    "seeds": [
+      17,
+      42,
+      73
+    ],
+    "head_epochs": 30,
+    "head_batch_size": 64,
+    "learning_rates": [
+      0.001,
+      0.003
+    ],
+    "weight_decay": 0.01,
+    "optimizer": "AdamW",
+    "selection": "mean_baseline_source_dev_logit_auroc",
+    "class_weighting": "inverse_train_frequency_mean_one",
+    "augmentation": "none"
+  },
+  "processing": {
+    "version": "fixed-crop-224-pillow-v1",
+    "canvas": [
+      224,
+      224
+    ],
+    "initial_resize": "bilinear",
+    "jpeg_subsampling": 2,
+    "jpeg_optimize": false,
+    "jpeg_progressive": false,
+    "conditions": [
+      "baseline",
+      "jpeg_90",
+      "jpeg_70",
+      "jpeg_50",
+      "jpeg_30",
+      "resize_75",
+      "resize_50",
+      "resize_25",
+      "blur_05",
+      "blur_10",
+      "blur_20",
+      "resize_50_jpeg_50"
+    ]
+  },
+  "primary_metric": "raw_logit_auroc",
+  "primary_conditions": [
+    "jpeg_50",
+    "resize_50",
+    "blur_10"
+  ],
+  "threshold_rule": "source_calibration_baseline_max_balanced_accuracy_lower_fpr_nearest_zero_higher_threshold",
+  "bootstrap": {
+    "unit": "connected_source_identity_group",
+    "draws": 2000,
+    "seed": 20261103,
+    "minimum_valid_fraction": 0.95,
+    "confidence": 0.95
+  },
+  "latency": {
+    "device": "cpu",
+    "dtype": "float32",
+    "intraop_threads": 4,
+    "interop_threads": 1,
+    "warmup": 10,
+    "repetitions": 100,
+    "batch_sizes": [
+      1,
+      16
+    ]
+  },
+  "budgets": {
+    "dataset_total_bytes": 15000000000,
+    "new_model_cache_bytes": 2000000000,
+    "new_report_prediction_bytes": 1000000000,
+    "feature_extraction_seconds": 21600,
+    "final_inference_seconds": 7200
+  },
+  "bindings": {
+    "audited_source_manifest": {
+      "path": "data/research/journal-source-v1/manifest.csv",
+      "sha256": "2755130fc1b92a0fd25f26aeb4adfea42cd816439e54e0eadc434991a459d9dc",
+      "assets_sha256": "86c1ac60fdbeddc466eb036ed43fa1ab4754104acc6b8693443ad04edd96375a"
+    },
+    "source_audit": {
+      "path": "data/research/journal-source-v1/audit.json",
+      "sha256": "979fd4696ba198d2e948f15ba61071d5dfd48d468c993dffa02cf29ef301188b"
+    },
+    "precision_plan": null,
+    "calibration_manifest": {
+      "path": "data/research/journal-source-v1/calibration.csv",
+      "sha256": "669a1c2ba93ce0246f71f6148c4f37c80fc4cf2d11e186e15214f1cc684ca74e"
+    },
+    "fresh_external_manifest": null,
+    "selected_checkpoint_and_threshold_registry": null,
+    "environment_and_code_registry": null
+  },
+  "final_holdout_execution_enabled": false
+}
