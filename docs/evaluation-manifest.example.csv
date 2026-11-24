@@ -1,0 +1,5 @@
+path,label,split,source_id
+../data/evaluation/real_source_a.jpg,real,dev,source_a
+../data/evaluation/fake_source_a.jpg,fake,dev,source_a
+../data/evaluation/real_source_b.jpg,real,test,source_b
+../data/evaluation/fake_source_b.jpg,fake,test,source_b

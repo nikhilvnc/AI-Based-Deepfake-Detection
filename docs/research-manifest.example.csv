@@ -1,0 +1,10 @@
+path,label,split,source_id,identity_id,dataset,method,mask_path
+crops/train-real.png,real,train,source-train,person-train,FFPP,real,
+crops/train-fake.png,fake,train,source-train,person-train,FFPP,Deepfakes,masks/train-fake.png
+crops/dev-real.png,real,dev,source-dev-a,person-dev-a,FFPP,real,
+crops/dev-fake.png,fake,dev,source-dev-b,person-dev-b,FFPP,Deepfakes,masks/dev-fake.png
+crops/dev-extra.png,real,dev,source-dev-c,person-dev-c,FFPP,real,
+crops/cal-real.png,real,calibration,source-cal-a,person-cal-a,FFPP,real,
+crops/cal-fake.png,fake,calibration,source-cal-b,person-cal-b,FFPP,Deepfakes,masks/cal-fake.png
+crops/test-real.png,real,test,source-test-a,person-test-a,CelebDFv2,real,
+crops/test-fake.png,fake,test,source-test-b,person-test-b,CelebDFv2,DeepFake,

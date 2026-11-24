@@ -1,0 +1,39 @@
+{
+  "available": true,
+  "rows": [
+    {
+      "name": "OpenForensics",
+      "role": "Internal development",
+      "total": 200,
+      "balanced_accuracy": 0.925,
+      "auroc": 0.9798,
+      "fake_recall": 0.94
+    },
+    {
+      "name": "swappir_gpen_lfw",
+      "role": "Internal development",
+      "total": 200,
+      "balanced_accuracy": 0.79,
+      "auroc": 0.9084,
+      "fake_recall": 0.64
+    },
+    {
+      "name": "swappir_unseen_roop",
+      "role": "Internal development",
+      "total": 40,
+      "balanced_accuracy": 0.575,
+      "auroc": 0.49,
+      "fake_recall": 0.25
+    },
+    {
+      "name": "HiDF",
+      "role": "Separate-publisher evaluation",
+      "total": 100,
+      "balanced_accuracy": 0.45,
+      "auroc": 0.3308,
+      "fake_recall": 0.04
+    }
+  ],
+  "experiment": "multimethod-20261102",
+  "conclusion": "The trained candidate failed external acceptance criteria and is not used in the app. Separate-publisher evaluation does not resolve unknown pretraining or identity overlap."
+}
