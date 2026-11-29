@@ -17,5 +17,7 @@ test('proxy fails closed and never forwards browser cookies or authorization', (
     assert.equal(response.headers.get('x-middleware-request-cookie'),null);
     process.env.LOCAL_BACKEND_URL='https://attacker.test';
     assert.equal(middleware(new Request('https://app.test/api/health')).status,503);
+    process.env.LOCAL_BACKEND_URL='not-a-url';
+    assert.equal(middleware(new Request('https://app.test/api/health')).status,503);
   } finally {process.env=saved;}
 });

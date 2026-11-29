@@ -12,7 +12,9 @@ export default function middleware(request) {
   if (!LOCAL_BACKEND_URL || !LOCAL_BACKEND_AUTH || !LOCAL_BACKEND_ORIGIN) {
     return Response.json({detail:'The local prototype backend is not connected.'}, {status:503});
   }
-  const backend = new URL(LOCAL_BACKEND_URL);
+  let backend;
+  try { backend = new URL(LOCAL_BACKEND_URL); }
+  catch { return Response.json({detail:'Invalid backend configuration.'}, {status:503}); }
   if (backend.protocol !== 'https:' || !backend.hostname.endsWith('.trycloudflare.com') || backend.username || backend.password || backend.pathname !== '/' || backend.search || backend.hash) {
     return Response.json({detail:'Invalid backend configuration.'}, {status:503});
   }

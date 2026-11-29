@@ -38,6 +38,6 @@ The stop script checks recorded process identities before terminating the protot
 
 Keep the laptop awake, online and running both processes during a demonstration. There is no auto-start at login, automatic tunnel reconnection to Vercel, or uptime guarantee. Quick Tunnels are temporary development endpoints. Sharing access permits viewing all prototype history; there are no separate user accounts in the application.
 
-The frontend's existing 10 MB image/50 MB video limits are application limits. Upstream gateway/tunnel limits may be lower; only upload sizes recorded in verification have been tested. Do not claim all sizes are supported without measuring them through the complete deployed path.
+The Vercel prototype limits images and videos to 3 MB each, leaving room for multipart overhead. A 6 MiB test video was rejected by the upstream gateway with HTTP 413. The local website retains 10 MB images and 50 MB videos. Requests time out after two minutes with a retry message if the backend/tunnel is unavailable. This is a transport limit, not a model restriction.
 
 References: [Cloudflare Quick Tunnels](https://developers.cloudflare.com/tunnel/get-started/quick-tunnels/), [Vercel Routing Middleware](https://vercel.com/docs/routing-middleware).

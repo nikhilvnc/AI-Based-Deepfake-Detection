@@ -10,7 +10,12 @@ import '@fontsource-variable/manrope/wght.css';
 import './studio.css';
 
 async function api(path,options){
-  const response=await fetch(path,options);
+  let response;
+  try { response=await fetch(path,{...options,signal:options?.signal||AbortSignal.timeout(120000)}); }
+  catch (error) {
+    if(error.name==='TimeoutError')throw new Error('The connection timed out. Check that the local backend and tunnel are running, then try again.');
+    throw error;
+  }
   if(!response.ok){const body=await response.json().catch(()=>({}));throw new Error(typeof body.detail==='string'?body.detail:`Request failed (${response.status}).`);}
   return response.status===204?null:response.json();
 }
@@ -37,7 +42,8 @@ function App(){
     const video=/\.mp4$/i.test(next.name);setError('');
     if(!next.size){setError('This file is empty. Choose another file.');return;}
     if(!/\.(jpe?g|png|webp|mp4)$/i.test(next.name)){setError('Choose a JPG, PNG, WebP image or MP4 video.');return;}
-    if(next.size>(video?50:10)*1024*1024){setError(`Choose ${video?'a video under 50 MB':'an image under 10 MB'}.`);return;}
+    const limit=import.meta.env.VITE_HOSTED?3:(video?50:10);
+    if(next.size>limit*1024*1024){setError(`Choose a file under ${limit} MB.${import.meta.env.VITE_HOSTED?' The Vercel prototype has a smaller upload limit; use the local website for larger files.':''}`);return;}
     setMedia(video?'video':'image');setFile(next);setJob(null);setPlaybackError(false);
   }
   function clear(){if(processing)return;setFile(null);setJob(null);setError('');setPlaybackError(false);if(input.current)input.current.value='';}
@@ -65,7 +71,7 @@ function App(){
         <div className="analysis-layout">
           <section className="upload-card panel"><div className="card-heading"><h2>Start with your media</h2><span>01</span></div><div className="media-switch" role="group" aria-label="Media type"><button aria-pressed={!isVideo} disabled={processing} onClick={()=>switchMedia('image')}><ImageIcon size={17}/>Image</button><button aria-pressed={isVideo} disabled={processing} onClick={()=>switchMedia('video')}><Film size={17}/>Video</button></div>
           <input ref={input} type="file" accept={isVideo?'.mp4':'.jpg,.jpeg,.png,.webp'} hidden onChange={e=>{choose(e.target.files[0]);e.target.value='';}}/>
-          {file||result?<div className="selected-media"><div className="preview-stage">{isVideo&&file?<video ref={player} src={preview} controls muted preload="metadata" onError={()=>setPlaybackError(true)} aria-label="Selected video"/>:<img src={job?.id?`/api/analyses/${job.id}/preview`:preview} alt="Selected media preview"/>}{processing&&<div className="preview-scanning" aria-hidden="true"/>}</div><div className="selected-info"><span className="file-icon">{isVideo?<Film size={18}/>:<ImageIcon size={18}/>}</span><div><strong>{file?.name||job.filename}</strong><small>{file?`${(file.size/1024/1024).toFixed(2)} MB`:'Saved analysis'}{result?` · ${result.width} × ${result.height}`:''}</small></div><button className="icon-button" disabled={processing} onClick={clear} aria-label="Clear selected media"><X size={17}/></button></div><button className="change-file" disabled={processing} onClick={()=>input.current.click()}><RotateCcw size={13}/>Choose another file</button></div>:<button className={`dropzone ${drag?'dragging':''}`} onClick={()=>input.current.click()} onDragOver={e=>{e.preventDefault();setDrag(true);}} onDragLeave={()=>setDrag(false)} onDrop={e=>{e.preventDefault();setDrag(false);choose(e.dataTransfer.files[0]);}}><span className="upload-glyph"><UploadCloud size={31} strokeWidth={1.5}/></span><strong>Drop {isVideo?'a video':'an image'} here</strong><span>or <b>browse files</b> from your device</span><small>{isVideo?'MP4 · Up to 50 MB · 30 seconds':'JPG, PNG, WebP · Up to 10 MB'}</small></button>}
+          {file||result?<div className="selected-media"><div className="preview-stage">{isVideo&&file?<video ref={player} src={preview} controls muted preload="metadata" onError={()=>setPlaybackError(true)} aria-label="Selected video"/>:<img src={job?.id?`/api/analyses/${job.id}/preview`:preview} alt="Selected media preview"/>}{processing&&<div className="preview-scanning" aria-hidden="true"/>}</div><div className="selected-info"><span className="file-icon">{isVideo?<Film size={18}/>:<ImageIcon size={18}/>}</span><div><strong>{file?.name||job.filename}</strong><small>{file?`${(file.size/1024/1024).toFixed(2)} MB`:'Saved analysis'}{result?` · ${result.width} × ${result.height}`:''}</small></div><button className="icon-button" disabled={processing} onClick={clear} aria-label="Clear selected media"><X size={17}/></button></div><button className="change-file" disabled={processing} onClick={()=>input.current.click()}><RotateCcw size={13}/>Choose another file</button></div>:<button className={`dropzone ${drag?'dragging':''}`} onClick={()=>input.current.click()} onDragOver={e=>{e.preventDefault();setDrag(true);}} onDragLeave={()=>setDrag(false)} onDrop={e=>{e.preventDefault();setDrag(false);choose(e.dataTransfer.files[0]);}}><span className="upload-glyph"><UploadCloud size={31} strokeWidth={1.5}/></span><strong>Drop {isVideo?'a video':'an image'} here</strong><span>or <b>browse files</b> from your device</span><small>{isVideo?`MP4 · Up to ${import.meta.env.VITE_HOSTED?3:50} MB · 30 seconds`:`JPG, PNG, WebP · Up to ${import.meta.env.VITE_HOSTED?3:10} MB`}</small></button>}
           <div className="upload-privacy"><LockKeyhole size={14}/><span>{hosted?'Your media is processed on this server. This workspace shares saved history with authorized operators.':'Your media is analyzed locally. Saved previews and results stay in history until you delete them.'}</span></div>
           {playbackError&&<p className="inline-note">This video codec cannot play in the browser. Sampled-frame analysis may still work.</p>}
           {error&&<div className="error" role="alert">{error}</div>}
