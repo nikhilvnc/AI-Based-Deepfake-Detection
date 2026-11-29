@@ -81,7 +81,7 @@ def build_report(job):
     story.append(p('Analysis record','VTHeading'))
     story.append(p('Policy: '+result['policy_version']+'. Heuristic screening thresholds are not independently validated.'))
     for model in result.get('models',[]):story.append(p(f"{model['role']}: {model['id']} / {model['revision']}"))
-    story.append(p('Saved previews, results and evidence remain on this device until deleted. Original uploads are not retained. Downloaded report copies are independent of local history.'))
+    story.append(p('Saved previews, results and evidence remain in this deployment until deleted. Original uploads are not retained after processing. Downloaded report copies are independent of saved history.'))
     def footer(canvas,doc):
         canvas.setStrokeColor(colors.HexColor('#dfe7d7'));canvas.line(42,31,A4[0]-42,31)
         canvas.setFont('Helvetica',8);canvas.setFillColor(colors.HexColor('#72846c'))

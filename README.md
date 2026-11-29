@@ -1,5 +1,7 @@
 # VeriTrace - application and research pipeline
 
+**Deployment release v0.7.1 (29 November 2026):** Use the isolated production runtime and protected single-server configuration in [DEPLOYMENT.md](docs/DEPLOYMENT.md). See [PRODUCTION_REVIEW.md](docs/PRODUCTION_REVIEW.md) for verification and remaining limitations. The original setup below is retained for local research reproduction, not Internet hosting.
+
 ## GitHub source checkout
 
 This repository contains application/research source, tests, configurations and documentation. Datasets, trained weights, user uploads/history, generated experiment artifacts, dependency folders and built frontend files stay on the local machine. Historical document links into `output/`, `data/` or `models/` refer to those local artifacts and are not included in a GitHub clone.
@@ -17,7 +19,7 @@ For a source checkout, run setup without `-SkipFrontend` so the UI is built. Mod
 
 New project work follows [JOURNAL_SCOPE_REVIEW.md](docs/JOURNAL_SCOPE_REVIEW.md): a controlled empirical study of **still-image facial deepfake detection under dataset shift, JPEG compression, resizing and blur**. See [the implementation alignment and remaining work](docs/JOURNAL_ALIGNMENT.md). Root [AGENTS.md](AGENTS.md) records this direction for future development. Earlier broad accuracy-improvement, fusion and product roadmaps are historical where they conflict with this scope. Existing application features remain available as engineering context; their presence is not evidence for the journal's accuracy or novelty claims.
 
-## Current release: v0.7.0 (2 November 2026)
+## Research/application baseline: v0.7.0 (2 November 2026)
 
 **Journal targeting — 4 November 2026:** The [verified comparison](docs/JOURNAL_TARGET_REVIEW.md) includes subscription and paid open-access routes. SN Computer Science is the provisional first option; PLOS One is an alternative. A [structured abstract, cover-letter draft and disclosure starting point](docs/JOURNAL_TARGET_ADAPTATION.md) are ready for author review. No journal is selected and nothing has been submitted.
 

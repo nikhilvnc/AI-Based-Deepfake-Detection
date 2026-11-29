@@ -48,6 +48,9 @@ class History:
         serialized = json.dumps(payload, ensure_ascii=False, allow_nan=False)
         with self.connect() as db:
             db.execute('BEGIN IMMEDIATE')
+            count=db.execute('SELECT COUNT(*) FROM analyses WHERE id != ?', (job['id'],)).fetchone()[0]
+            if count >= 1000:
+                raise ValueError('History record limit reached (1000). Delete saved analyses to free space.')
             used = db.execute('SELECT COALESCE(SUM(length(content)),0) FROM assets WHERE analysis_id != ?', (job['id'],)).fetchone()[0]
             if used + sum(len(b) for b in assets.values()) > 250*1024*1024:
                 raise ValueError('History evidence limit reached (250 MB). Delete saved analyses to free space.')
@@ -56,11 +59,20 @@ class History:
                         job.get('result',{}).get('media_type',job.get('media_type','image')), job['status'], serialized))
             db.executemany('INSERT INTO assets VALUES (?,?,?)', [(job['id'],name,blob) for name,blob in assets.items()])
 
-    def load(self, job_id):
+    def recover_interrupted(self):
+        """Mark previously accepted work failed after a single-process restart."""
+        with self.connect() as db:
+            for job_id,payload in db.execute("SELECT id,payload FROM analyses WHERE status IN ('queued','processing')").fetchall():
+                job=json.loads(payload)
+                job.update(status='failed',stage='Service restarted',error='The service restarted before this analysis completed. Please upload the media again.')
+                db.execute('UPDATE analyses SET status=?,payload=? WHERE id=?',('failed',json.dumps(job,ensure_ascii=False,allow_nan=False),job_id))
+
+    def load(self, job_id, include_assets=True):
         with self.connect() as db:
             row = db.execute('SELECT payload FROM analyses WHERE id=?',(job_id,)).fetchone()
             if row is None: return None
             job = json.loads(row[0])
+            if not include_assets: return job
             for name, content in db.execute('SELECT name,content FROM assets WHERE analysis_id=?',(job_id,)):
                 parts = name.split('/')
                 if name == 'preview': job['preview'] = content
@@ -83,6 +95,11 @@ class History:
                          'confidence': result.get('confidence'), 'media_assessment': result.get('media_assessment'),
                           'stability_checked':bool(result.get('stability'))})
         return {'items':items, 'total':count, 'limit':limit, 'offset':offset}
+
+    def asset(self, job_id, name):
+        with self.connect() as db:
+            row=db.execute('SELECT content FROM assets WHERE analysis_id=? AND name=?',(job_id,name)).fetchone()
+            return row[0] if row else None
 
     def delete(self, job_id):
         with self.connect() as db:

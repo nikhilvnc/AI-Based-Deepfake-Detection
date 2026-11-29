@@ -1,5 +1,13 @@
 # Manuscript readiness — 4 November 2026
 
+## Author review preparation — 25 November 2026
+
+An editable [Word review copy](../output/journal-review-20261125/Deepfake_detection_author_review.docx) now packages the preserved scientific manuscript with the existing structured abstract, six readable table panels, two original aggregate figures and an author-completion section. On 25 November the user explicitly chose to keep the manuscript journal-neutral and supplied the author order: Vadla Nikhil Chandra, Thalugula Trishank, Prashanth Kummari, Aiswarya Panda. Affiliations, corresponding-author details and declarations remain unconfirmed. No public release or submission is inferred. The original manuscript and frozen results remain unchanged.
+
+The independent verifier was rerun into `output/research/journal-final-verification-20261125/`: all 144 absolute metric tables and 12 primary intervals reproduced from 125,712 score-or-failure records at tolerance 1e-10. Nine evidence-source hashes, the manuscript hash and three verified table blocks also matched their original ledger. The review-copy builder checks preservation of every original table cell. This is renewed artifact verification, not additional model inference or new empirical evidence.
+
+The current SN Computer Science author guidelines were checked again on 25 November 2026 before the user chose a journal-neutral copy; that check does not select a journal. The closest IEEE paper still did not expose full text through the available web retrieval. Final journal selection, affiliations/correspondence, actual declarations, the full-text comparison, final bibliography/figure formatting and a permitted reproducibility release remain open.
+
 The [journal-neutral manuscript draft](JOURNAL_MANUSCRIPT_DRAFT.md) contains an abstract, introduction, targeted related work, methods, measured results, discussion, limitations, conclusion, references and frozen thresholds. The draft reports the completed RQ1/RQ2 study; it does not add new experiments, tune on the final holdout or claim established novelty.
 
 ## Completed for this draft

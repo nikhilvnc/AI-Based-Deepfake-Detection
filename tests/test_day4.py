@@ -105,6 +105,8 @@ def test_map_similarity_responds_to_alignment():
 
 
 def test_stability_form_and_completed_persistence(monkeypatch):
+    # This persistence test must not depend on a cold real-model Grad-CAM load.
+    monkeypatch.setattr(main,'gradcam_evidence',lambda *args,**kwargs: ({},b'fixture'))
     monkeypatch.setattr(main,'health',lambda:{'model_ready':True})
     monkeypatch.setattr(main,'find_faces',lambda image:[{'crop':image,'box':[0,0,128,128]}])
     monkeypatch.setattr(main.detector,'predict',lambda image:.4)

@@ -27,6 +27,8 @@ from backend.general_detector import general_detector, MODEL_ID as GENERAL_MODEL
 from backend.probe_review import probe_review
 from backend import unified
 from backend.face_features import MODEL_PATH as FACE_FEATURE_MODEL
+from backend.config import settings
+from backend.security import SecurityMiddleware
 
 ROOT = Path(__file__).resolve().parents[1]
 jobs = {}
@@ -35,12 +37,21 @@ worker = ThreadPoolExecutor(max_workers=1)
 TTL_SECONDS = 3600
 MAX_JOBS = 20
 logger = logging.getLogger("veritrace")
-UPLOADS = ROOT / "data" / "uploads"
-store = History(ROOT / 'data' / 'history.sqlite3')
+UPLOADS = settings.data_dir / 'uploads'
+store = History(settings.data_dir / 'history.sqlite3')
 
 
 @asynccontextmanager
 async def lifespan(app):
+    global worker
+    if getattr(worker, '_shutdown', False):
+        worker = ThreadPoolExecutor(max_workers=1)
+    store.recover_interrupted()
+    if settings.production:
+        from backend.model_integrity import verify_models
+        verify_models()
+        if not (ROOT/'frontend/dist/index.html').is_file():
+            raise RuntimeError('Production requires a built frontend')
     # Single-process app: remove only our UUID-named temporary videos left by a crash.
     if UPLOADS.exists():
         for stale in UPLOADS.glob('veritrace-*.mp4'):
@@ -53,19 +64,34 @@ async def lifespan(app):
     worker.shutdown(wait=True)
 
 
-app = FastAPI(title="VeriTrace local analysis API", version=APP_VERSION, lifespan=lifespan)
+app = FastAPI(title="VeriTrace analysis API", version=APP_VERSION, lifespan=lifespan,
+              docs_url=None if settings.production else '/docs',
+              redoc_url=None if settings.production else '/redoc',
+              openapi_url=None if settings.production else '/openapi.json')
 
 
 class UploadLimit:
     """Cap request bytes before multipart parsing can spool an unbounded upload."""
     def __init__(self, app):
         self.app = app
+        self.active = 0
 
     async def __call__(self, scope, receive, send):
         if scope["type"] != "http" or scope["method"] != "POST":
             return await self.app(scope, receive, send)
         total = 0
         limit = (MAX_VIDEO_BYTES if scope['path'] == '/api/videos' else MAX_BYTES) + 64 * 1024
+        from starlette.responses import JSONResponse
+        headers = dict(scope.get('headers', []))
+        try:
+            size = int(headers.get(b'content-length', b'0'))
+            if size < 0: raise ValueError()
+        except ValueError:
+            return await JSONResponse({'detail':'Invalid content length'}, status_code=400)(scope,receive,send)
+        if size > limit:
+            return await JSONResponse({'detail':'Upload exceeds the media size limit.'},status_code=413)(scope,receive,send)
+        if self.active >= 2:
+            return await JSONResponse({'detail':'Upload capacity is busy. Try again shortly.'},status_code=429,headers={'Retry-After':'10'})(scope,receive,send)
         async def bounded_receive():
             nonlocal total
             message = await receive()
@@ -75,10 +101,15 @@ class UploadLimit:
                 # Preserve the actual size-limit status using its HTTP exception.
                 raise HTTPException(413,'Upload exceeds the media size limit (images: 10 MB; videos: 50 MB).')
             return message
-        await self.app(scope, bounded_receive, send)
+        self.active += 1
+        try:
+            await self.app(scope, bounded_receive, send)
+        finally:
+            self.active -= 1
 
 
 app.add_middleware(UploadLimit)
+app.add_middleware(SecurityMiddleware,settings=settings)
 
 
 def cleanup():
@@ -110,6 +141,23 @@ def update(job_id, **values):
                 logger.exception('Could not save history: %s',job_id)
                 job['saved'] = False
                 job['history_error'] = 'Could not save local history. Result remains available in this session; check disk space and server logs.'
+
+
+def submit_job(job_id, function, *args):
+    """Persist acceptance before dispatch, so restart cannot leave endless polling."""
+    try:
+        with guard:
+            store.save(jobs[job_id])
+        worker.submit(function, job_id, *args)
+    except Exception as exc:
+        with guard:
+            jobs.pop(job_id, None)
+        try:
+            store.delete(job_id)
+        except Exception:
+            logger.exception('Could not clean rejected job %s', job_id)
+        logger.exception('Could not submit analysis %s', job_id)
+        raise HTTPException(503,'Analysis could not be queued. Check storage and service readiness.') from exc
 
 
 def add_stability(job_id, result, faces):
@@ -229,10 +277,11 @@ def analyze_general(job_id, image):
 def health():
     required = ["config.json", "preprocessor_config.json", "model.safetensors"]
     return {"status": "ok", "version":APP_VERSION, "model_ready": all((MODEL_DIR / f).is_file() for f in required),
-            "model_loaded": detector.model is not None, "model_id": MODEL_ID, "device": "cpu", "day": 5,
-            "attribution": "4x4 fake-class occlusion", "thresholds_validated": False,
+            "model_loaded": detector.model is not None, "model_id": MODEL_ID, "device": "cpu",
+            "attribution": "Grad-CAM for automatic analysis; legacy occlusion reports retained", "thresholds_validated": False,
             "general_model_ready": general_detector.ready(), "general_model_id": GENERAL_MODEL_ID,
-            "unified_ready": general_detector.ready() and FACE_FEATURE_MODEL.is_file() and all((MODEL_DIR/f).is_file() for f in required)}
+            "unified_ready": general_detector.ready() and FACE_FEATURE_MODEL.is_file() and all((MODEL_DIR/f).is_file() for f in required),
+            "deployment_mode": 'hosted' if settings.production else 'local'}
 
 
 @app.post("/api/analyses", status_code=202)
@@ -276,7 +325,7 @@ def create_analysis(file: UploadFile, stability_check: bool = Form(False), analy
                         "input_sha256": hashlib.sha256(content).hexdigest(), "options": {'stability_check':stability_check, 'analysis_mode':analysis_mode},
                         "status": "queued", "stage": "Waiting for CPU worker", "created_at": datetime.now(timezone.utc).isoformat(),
                         "created_monotonic": time.monotonic(), "preview": buf.getvalue()}
-    worker.submit(analyze_auto if analysis_mode == 'auto' else analyze_general if analysis_mode == 'general' else analyze, job_id, image)
+    submit_job(job_id, analyze_auto if analysis_mode == 'auto' else analyze_general if analysis_mode == 'general' else analyze, image)
     return {"id": job_id, "status": "queued"}
 
 
@@ -487,7 +536,7 @@ def create_video(file: UploadFile, stability_check: bool = Form(False), analysis
                             "status": "queued", "stage": "Waiting for CPU worker", "progress": 0,
                             "created_at": datetime.now(timezone.utc).isoformat(), "created_monotonic": time.monotonic(),
                             "preview": frame_jpeg(first)}
-        worker.submit(analyze_video_auto if analysis_mode=='auto' else analyze_video, job_id, path, info)
+        submit_job(job_id, analyze_video_auto if analysis_mode=='auto' else analyze_video, path, info)
         submitted = True
         return {"id": job_id, "status": "queued", "media_type": "video"}
     finally:
@@ -496,13 +545,13 @@ def create_video(file: UploadFile, stability_check: bool = Form(False), analysis
             path.unlink(missing_ok=True)
 
 
-def get_job(job_id):
+def get_job(job_id, include_assets=True):
     with guard:
         cleanup()
         if job_id in jobs:
             return dict(jobs[job_id])
     try:
-        saved = store.load(job_id)
+        saved = store.load(job_id, include_assets=include_assets)
     except Exception as exc:
         logger.exception('Could not read history')
         raise HTTPException(503,'Local history is unavailable. Check disk space and server logs.') from exc
@@ -513,7 +562,7 @@ def get_job(job_id):
 
 @app.get("/api/analyses/{job_id}")
 def read_analysis(job_id: str):
-    return public_job(get_job(job_id))
+    return public_job(get_job(job_id, include_assets=False))
 
 
 @app.get('/api/history')
@@ -527,7 +576,7 @@ def history(limit: int = Query(10,ge=1,le=50), offset: int = Query(0,ge=0)):
 
 @app.get('/api/analyses/{job_id}/report.json')
 def json_report(job_id: str):
-    job = get_job(job_id)
+    job = get_job(job_id, include_assets=False)
     if job['status'] not in {'completed','failed'}:
         raise HTTPException(409,'Wait for analysis to finish before exporting.')
     return Response(json.dumps(public_job(job),indent=2,ensure_ascii=False,allow_nan=False),media_type='application/json',
@@ -546,7 +595,7 @@ def pdf_report(job_id: str):
 
 @app.get("/api/analyses/{job_id}/preview")
 def preview(job_id: str):
-    image = get_job(job_id).get('preview')
+    image = get_asset(job_id,'preview')
     if image is None:
         raise HTTPException(404,'No preview is available for this analysis.')
     return Response(image, media_type="image/jpeg", headers={"Cache-Control": "no-store"})
@@ -554,10 +603,10 @@ def preview(job_id: str):
 
 @app.get("/api/analyses/{job_id}/evidence/{face_index}/{view}")
 def face_evidence(job_id: str, face_index: int, view: str):
-    job = get_job(job_id)
+    job = get_job(job_id, include_assets=False)
     if job["status"] != "completed":
         raise HTTPException(409, "Wait for analysis to complete.")
-    asset = job.get("evidence_images", {}).get(face_index, {}).get(view)
+    asset = get_asset(job_id,f'evidence/{face_index}/{view}')
     if asset is None:
         raise HTTPException(404, "Evidence image unavailable.")
     return Response(asset, media_type="image/jpeg", headers={"Cache-Control": "no-store"})
@@ -565,11 +614,25 @@ def face_evidence(job_id: str, face_index: int, view: str):
 
 @app.get('/api/analyses/{job_id}/frames/{frame_index}')
 def video_frame(job_id: str, frame_index: int):
-    job = get_job(job_id)
-    asset = job.get('frame_images', {}).get(frame_index)
+    asset = get_asset(job_id,f'frame/{frame_index}')
     if asset is None:
         raise HTTPException(404, "Sampled frame unavailable or analysis not complete.")
     return Response(asset, media_type='image/jpeg', headers={'Cache-Control':'no-store'})
+
+
+def get_asset(job_id, name):
+    with guard:
+        job=jobs.get(job_id)
+        if job:
+            parts=name.split('/')
+            if name=='preview': return job.get('preview')
+            if parts[0]=='frame': return job.get('frame_images',{}).get(int(parts[1]))
+            if parts[0]=='evidence': return job.get('evidence_images',{}).get(int(parts[1]),{}).get(parts[2])
+    try:
+        return store.asset(job_id,name)
+    except Exception as exc:
+        logger.exception('Could not load analysis asset')
+        raise HTTPException(503,'Analysis evidence is temporarily unavailable.') from exc
 
 
 @app.delete("/api/analyses/{job_id}", status_code=204)
@@ -588,7 +651,7 @@ def delete_analysis(job_id: str):
 
 
 DIST = ROOT / "frontend" / "dist"
-if DIST.exists():
+if (DIST/'assets').is_dir() and (DIST/'index.html').is_file():
     app.mount("/assets", StaticFiles(directory=DIST / "assets"), name="assets")
 
     @app.get("/")

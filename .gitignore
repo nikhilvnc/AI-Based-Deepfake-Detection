@@ -1,4 +1,5 @@
 .venv/
+.venv-production/
 node_modules/
 frontend/dist/
 data/

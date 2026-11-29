@@ -1,0 +1,33 @@
+services:
+  app:
+    build: .
+    init: true
+    restart: unless-stopped
+    env_file: .env
+    environment:
+      VERITRACE_ENV: production
+      VERITRACE_DATA_DIR: /data
+    ports:
+      - "127.0.0.1:8000:8000"
+    volumes:
+      - analysis-data:/data
+      - ./models/baseline-vit:/app/models/baseline-vit:ro
+      - ./models/general-siglip:/app/models/general-siglip:ro
+      - ./models/face-features:/app/models/face-features:ro
+    read_only: true
+    tmpfs:
+      - /tmp:size=268435456,mode=1777
+    cap_drop: [ALL]
+    security_opt: [no-new-privileges:true]
+    mem_limit: 6g
+    cpus: 2
+    pids_limit: 256
+    stop_grace_period: 130s
+    healthcheck:
+      test: ["CMD", "python", "-c", "import os,urllib.request,urllib.parse; r=urllib.request.Request('http://127.0.0.1:8000/livez',headers={'Host':urllib.parse.urlsplit(os.environ['VERITRACE_PUBLIC_ORIGIN']).netloc}); urllib.request.urlopen(r,timeout=5)"]
+      interval: 30s
+      timeout: 10s
+      start_period: 60s
+      retries: 3
+volumes:
+  analysis-data:
