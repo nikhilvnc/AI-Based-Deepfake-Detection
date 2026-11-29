@@ -53,7 +53,7 @@ function App(){
     try{const saved=await api(`/api/analyses/${id}`);if(request!==historyRequest.current)return;setJob(saved);setFile(null);setError(saved.status==='failed'?saved.error:'');setMedia(saved.result?.media_type||saved.media_type||'image');setPlaybackError(false);location.hash='analyzer';setPage('analysis');}catch(e){if(request===historyRequest.current)setError(e.message);}finally{if(request===historyRequest.current)setOpeningHistory(false);}
   }
   const currentStep=result?3:processing?1:file?1:0;
-  const hosted=health?.deployment_mode==='hosted';
+  const hosted=import.meta.env.VITE_HOSTED||health?.deployment_mode==='hosted';
   return <div className="studio-shell">
     <a className="skip-link" href={page==='history'?'#history':'#analyzer'} onClick={()=>requestAnimationFrame(()=>document.getElementById(page==='history'?'history':'analyzer')?.focus())}>Skip to main content</a>
     <header className="site-header"><a className="brand" href="#analyzer" aria-label="VeriTrace home"><span><ScanFace size={24}/></span>VeriTrace<span className="brand-period">.</span></a><nav aria-label="Main navigation"><a href="#analyzer" className={page==='analysis'?'active':''}>Analyze</a><a href="#history" className={page==='history'?'active':''}>History</a><a href="#how-it-works">How it works</a></nav><div className="privacy-chip"><LockKeyhole size={14}/><span>{hosted?'Private server analysis':'On-device analysis'}</span></div></header>
